@@ -1342,7 +1342,76 @@
                 else document.getElementById('tableContainer').classList.remove('hidden');
             }
 
-        // Modal Bottom Sheet Handlers & Mobile Back Button Navigation Logic
+            // Render Cards View & Table View
+            let cardsHtml = '';
+            let tableHtml = '';
+
+            data.forEach(item => {
+                const isFav = favorites.includes(item.code);
+                const favClass = isFav ? 'text-amber-500 fill-amber-500' : 'text-slate-300 hover:text-amber-400';
+
+                // Mobile / Responsive Card Layout
+                cardsHtml += `
+                <div onclick="openModal('${item.code}')" class="m3-card bg-white rounded-[1.75rem] p-4 border border-slate-200/80 shadow-xs hover:shadow-md cursor-pointer flex flex-col justify-between relative group">
+                    <div>
+                        <div class="flex items-start justify-between mb-2">
+                            <span class="px-3 py-1 rounded-xl bg-m3-primaryContainer text-m3-onPrimaryContainer font-mono font-black text-sm tracking-wide">
+                                ${item.code}
+                            </span>
+                            <button onclick="toggleFavorite('${item.code}', event)" class="p-2 -mr-2 text-base transition ${favClass}" title="نشان کردن">
+                                <i class="fa-${isFav ? 'solid' : 'regular'} fa-bookmark"></i>
+                            </button>
+                        </div>
+
+                        <h3 class="text-sm font-bold text-slate-900 mb-0.5 leading-snug">${item.faName}</h3>
+                        <p class="text-[11px] font-medium text-slate-400 font-mono mb-3 dir-ltr text-right">${item.fullName}</p>
+
+                        <div class="bg-slate-50 border border-slate-100 rounded-2xl p-2.5 mb-3">
+                            <div class="flex justify-between items-center text-[11px]">
+                                <span class="text-slate-400 font-medium">محدوده مرجع سلامت:</span>
+                                <span class="font-bold text-emerald-700 font-mono dir-ltr">${item.rangeText}</span>
+                            </div>
+                        </div>
+
+                        <p class="text-xs text-slate-600 line-clamp-2 leading-relaxed">${item.desc}</p>
+                    </div>
+
+                    <div class="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                        <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-bold">${item.categoryFa}</span>
+                        <span class="text-m3-primary font-bold flex items-center gap-1 group-hover:translate-x-[-2px] transition">
+                            تفسیر و عدد شما <i class="fa-solid fa-chevron-left text-[9px]"></i>
+                        </span>
+                    </div>
+                </div>
+                `;
+
+                // Desktop Table Layout
+                tableHtml += `
+                <tr onclick="openModal('${item.code}')" class="hover:bg-slate-50/80 transition cursor-pointer">
+                    <td class="p-4 text-center" onclick="event.stopPropagation()">
+                        <button onclick="toggleFavorite('${item.code}', event)" class="${favClass} text-sm">
+                            <i class="fa-${isFav ? 'solid' : 'regular'} fa-bookmark"></i>
+                        </button>
+                    </td>
+                    <td class="p-4 font-mono font-bold text-m3-primary">${item.code} <div class="text-[10px] text-slate-400 font-sans font-normal">${item.fullName}</div></td>
+                    <td class="p-4 font-bold text-slate-900">${item.faName}</td>
+                    <td class="p-4 text-slate-600">${item.categoryFa}</td>
+                    <td class="p-4 font-mono font-bold text-emerald-700 dir-ltr text-right">${item.rangeText}</td>
+                    <td class="p-4 font-mono text-slate-500">${item.unit}</td>
+                    <td class="p-4 text-center">
+                        <button class="px-3 py-1.5 rounded-full bg-m3-primaryContainer text-m3-onPrimaryContainer font-bold text-[11px] hover:bg-m3-primary hover:text-white transition">
+                            بررسی
+                        </button>
+                    </td>
+                </tr>
+                `;
+            });
+
+            cardsCont.innerHTML = cardsHtml;
+            tableBody.innerHTML = tableHtml;
+        }
+
+        // Modal Bottom Sheet Handlers & Safe Mobile Back Button Navigation Logic
         let isModalOpen = false;
 
         function openModal(code) {
@@ -1365,25 +1434,34 @@
             document.getElementById('detailModal').classList.remove('hidden');
             document.body.style.overflow = 'hidden';
 
-            // Push state into browser history so pressing hardware back button closes modal instead of exiting app
+            // Push state into browser history safely
             if (!isModalOpen) {
                 isModalOpen = true;
-                history.pushState({ modalOpen: true }, '', '#detail');
+                try {
+                    history.pushState({ modalOpen: true }, '', '#detail');
+                } catch (e) {
+                    // Safe fallback if history API is restricted in sandbox
+                }
             }
         }
 
         function closeModal(fromPopState = false) {
             const modalEl = document.getElementById('detailModal');
-            if (!isModalOpen && modalEl.classList.contains('hidden')) return;
+            if (!isModalOpen && modalEl && modalEl.classList.contains('hidden')) return;
 
-            modalEl.classList.add('hidden');
+            if (modalEl) modalEl.classList.add('hidden');
             document.body.style.overflow = 'auto';
 
             if (isModalOpen) {
                 isModalOpen = false;
-                // If closed via close button or backdrop click, pop history entry
-                if (!fromPopState && history.state && history.state.modalOpen) {
-                    history.back();
+                if (!fromPopState) {
+                    try {
+                        if (history.state && history.state.modalOpen) {
+                            history.back();
+                        }
+                    } catch (e) {
+                        // Safe fallback
+                    }
                 }
             }
         }
