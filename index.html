@@ -228,7 +228,7 @@
     </main>
 
     <!-- Android 17 Bottom Sheet / Interactive Calculator Modal -->
-    <div id="detailModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="detailModal" onclick="if(event.target === this) closeModal()" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
         <!-- Modal Card Sheet -->
         <div class="bottom-sheet-enter w-full sm:max-w-2xl bg-white rounded-t-[2.5rem] sm:rounded-[2.5rem] shadow-2xl border border-white/60 overflow-hidden flex flex-col max-h-[90vh]">
             
@@ -1342,76 +1342,9 @@
                 else document.getElementById('tableContainer').classList.remove('hidden');
             }
 
-            // Render Cards Grid (Material You Rounded Surfaces)
-            cardsCont.innerHTML = data.map(item => {
-                const isFav = favorites.includes(item.code);
-                return `
-                <div onclick="openModal('${item.code}')" 
-                     class="m3-card bg-white/90 backdrop-blur-xl rounded-[1.75rem] border border-slate-200/80 p-4 shadow-xs hover:shadow-md cursor-pointer group flex flex-col justify-between">
-                    <div>
-                        <!-- Header -->
-                        <div class="flex items-start justify-between gap-2 mb-2">
-                            <div>
-                                <span class="inline-block font-mono font-black text-sm text-m3-primary bg-m3-primaryContainer px-3 py-1 rounded-2xl group-hover:bg-m3-primary group-hover:text-white transition">
-                                    ${item.code}
-                                </span>
-                                <h3 class="text-sm font-bold text-slate-900 mt-2">${item.faName}</h3>
-                            </div>
-                            <button onclick="toggleFavorite('${item.code}', event)" class="text-slate-300 hover:text-amber-500 transition p-1.5 rounded-full hover:bg-slate-100">
-                                <i class="fa-${isFav ? 'solid text-amber-500' : 'regular'} fa-bookmark text-base"></i>
-                            </button>
-                        </div>
-                        <p class="text-[11px] text-slate-400 font-mono mb-3 truncate">${item.fullName}</p>
-                        
-                        <!-- Range Container -->
-                        <div class="bg-m3-bg border border-slate-200/60 rounded-2xl p-2.5 mb-3">
-                            <span class="text-[10px] text-slate-400 font-medium block mb-0.5">محدوده مرجع سلامت:</span>
-                            <span class="text-xs font-bold text-emerald-700 font-mono dir-ltr block text-right">${item.rangeText}</span>
-                        </div>
+        // Modal Bottom Sheet Handlers & Mobile Back Button Navigation Logic
+        let isModalOpen = false;
 
-                        <p class="text-xs text-slate-600 line-clamp-2 leading-relaxed mb-3">${item.desc}</p>
-                    </div>
-
-                    <!-- Footer -->
-                    <div class="pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                        <span class="text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full font-medium">${item.categoryFa}</span>
-                        <span class="text-m3-primary font-black group-hover:translate-x-[-2px] transition-transform flex items-center gap-1">
-                            بررسی عدد <i class="fa-solid fa-chevron-left text-[10px]"></i>
-                        </span>
-                    </div>
-                </div>
-                `;
-            }).join('');
-
-            // Render Table Rows
-            tableBody.innerHTML = data.map(item => {
-                const isFav = favorites.includes(item.code);
-                return `
-                <tr onclick="openModal('${item.code}')" class="hover:bg-m3-bg/70 transition cursor-pointer">
-                    <td class="p-4 text-center">
-                        <button onclick="toggleFavorite('${item.code}', event)" class="text-slate-300 hover:text-amber-500">
-                            <i class="fa-${isFav ? 'solid text-amber-500' : 'regular'} fa-bookmark"></i>
-                        </button>
-                    </td>
-                    <td class="p-4">
-                        <span class="font-bold text-m3-primary font-mono block text-sm">${item.code}</span>
-                        <span class="text-[10px] text-slate-400 font-mono">${item.fullName}</span>
-                    </td>
-                    <td class="p-4 font-bold text-slate-800">${item.faName}</td>
-                    <td class="p-4 text-slate-500">${item.categoryFa}</td>
-                    <td class="p-4 font-bold text-emerald-700 font-mono dir-ltr text-right">${item.rangeText}</td>
-                    <td class="p-4 text-slate-400 font-mono">${item.unit}</td>
-                    <td class="p-4 text-center">
-                        <button class="px-3.5 py-1.5 bg-m3-primaryContainer text-m3-primary font-bold rounded-full text-[11px] hover:bg-m3-primary hover:text-white transition">
-                            بررسی
-                        </button>
-                    </td>
-                </tr>
-                `;
-            }).join('');
-        }
-
-        // Modal Bottom Sheet Handlers
         function openModal(code) {
             selectedTest = labDatabase.find(i => i.code === code);
             if (!selectedTest) return;
@@ -1431,12 +1364,36 @@
 
             document.getElementById('detailModal').classList.remove('hidden');
             document.body.style.overflow = 'hidden';
+
+            // Push state into browser history so pressing hardware back button closes modal instead of exiting app
+            if (!isModalOpen) {
+                isModalOpen = true;
+                history.pushState({ modalOpen: true }, '', '#detail');
+            }
         }
 
-        function closeModal() {
-            document.getElementById('detailModal').classList.add('hidden');
+        function closeModal(fromPopState = false) {
+            const modalEl = document.getElementById('detailModal');
+            if (!isModalOpen && modalEl.classList.contains('hidden')) return;
+
+            modalEl.classList.add('hidden');
             document.body.style.overflow = 'auto';
+
+            if (isModalOpen) {
+                isModalOpen = false;
+                // If closed via close button or backdrop click, pop history entry
+                if (!fromPopState && history.state && history.state.modalOpen) {
+                    history.back();
+                }
+            }
         }
+
+        // Listen for browser/mobile hardware back button action
+        window.addEventListener('popstate', (event) => {
+            if (isModalOpen) {
+                closeModal(true);
+            }
+        });
 
         // Interactive Health Value Calculator
         function evaluateUserValue() {
